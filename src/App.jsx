@@ -8,7 +8,7 @@ import { COMPANY } from "./lib/company.js";
 function Logo() {
   return (
     <Link to="/" className="flex items-center gap-2 font-bold text-slate-900">
-      <span className="grid h-8 w-8 place-items-center rounded-lg bg-brand-600 text-white">
+      <span className="grid h-8 w-8 place-items-center rounded-lg bg-accent-600 text-white">
         <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
           <path d="M3 11 12 4l9 7" />
           <path d="M5 10v9h14v-9" />

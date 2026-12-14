@@ -1,7 +1,8 @@
 import { jsPDF } from "jspdf";
 import { COMPANY, estimateTotal, lineTotal, money } from "./company.js";
 
-const ORANGE = [234, 88, 12];
+const FAU_BLUE = [0, 51, 102];
+const FAU_RED = [204, 0, 0];
 const SLATE = [15, 23, 42];
 const MUTED = [100, 116, 139];
 
@@ -20,8 +21,10 @@ export function buildEstimatePdf(lead) {
   const today = new Date();
 
   // Header band
-  doc.setFillColor(...ORANGE);
+  doc.setFillColor(...FAU_BLUE);
   doc.rect(0, 0, W, 96, "F");
+  doc.setFillColor(...FAU_RED);
+  doc.rect(0, 96, W, 4, "F");
   doc.setTextColor(255, 255, 255);
   doc.setFont("helvetica", "bold");
   doc.setFontSize(24);
@@ -104,7 +107,7 @@ export function buildEstimatePdf(lead) {
 
   // Total
   y += 22;
-  doc.setFillColor(...ORANGE);
+  doc.setFillColor(...FAU_BLUE);
   doc.rect(W - M - 230, y - 16, 230, 32, "F");
   doc.setTextColor(255, 255, 255);
   doc.setFont("helvetica", "bold");

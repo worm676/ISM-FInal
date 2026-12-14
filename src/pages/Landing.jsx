@@ -49,7 +49,7 @@ function Pricing() {
               }`}
             >
               {p.featured && (
-                <span className="absolute -top-3 left-6 rounded-full bg-brand-600 px-3 py-0.5 text-xs font-semibold text-white">Most popular</span>
+                <span className="absolute -top-3 left-6 rounded-full bg-accent-600 px-3 py-0.5 text-xs font-semibold text-white">Most popular</span>
               )}
               <h3 className="text-lg font-bold text-slate-900">{p.name}</h3>
               <p className="mt-1 text-sm text-slate-500">{p.blurb}</p>

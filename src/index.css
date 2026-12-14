@@ -1,11 +1,15 @@
 @import "tailwindcss";
 
 @theme {
-  --color-brand-50: #fff7ed;
-  --color-brand-100: #ffedd5;
-  --color-brand-500: #f97316;
-  --color-brand-600: #ea580c;
-  --color-brand-700: #c2410c;
+  /* FAU Blue (#003366) and FAU Red (#CC0000) */
+  --color-brand-50: #eef3f9;
+  --color-brand-100: #d5e1ef;
+  --color-brand-500: #1d4f86;
+  --color-brand-600: #003366;
+  --color-brand-700: #00264d;
+  --color-accent-500: #e01b1b;
+  --color-accent-600: #cc0000;
+  --color-accent-700: #a30000;
 }
 
 html, body, #root { min-height: 100%; }
