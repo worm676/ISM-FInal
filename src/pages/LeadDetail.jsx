@@ -1,15 +1,16 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { COMPANY, estimateTotal, lineTotal, money, newItemId } from "../lib/company.js";
 import { downloadEstimatePdf, estimateNumber } from "../lib/pdf.js";
 import { Link } from "../lib/router.jsx";
-import { draftEstimate, updateLead, useLead } from "../lib/store.js";
-import { StatusBadge, cap, timeAgo, useNow } from "../lib/ui.jsx";
+import { draftEstimate, sendQuote, updateLead, useLead } from "../lib/store.js";
+import { QuoteBubble, StatusBadge, cap, formatDuration, timeAgo, timeToQuote, useNow } from "../lib/ui.jsx";
 
 const fmtTime = (iso) => new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 
 export default function LeadDetail({ id }) {
   const lead = useLead(id);
   const now = useNow();
+  const [delivered, setDelivered] = useState(false);
 
   useEffect(() => {
     if (lead && !lead.estimate && lead.status !== "sent") draftEstimate(lead.id);
@@ -39,9 +40,9 @@ export default function LeadDetail({ id }) {
   function approve() {
     const items = est.items.filter((it) => it.description.trim() || lineTotal(it));
     if (!items.length) return alert("Add at least one line item first.");
-    const finalLead = { ...lead, estimate: { ...est, items }, total: estimateTotal({ items }) };
-    downloadEstimatePdf(finalLead);
-    updateLead(lead.id, { estimate: finalLead.estimate, total: finalLead.total, status: "sent", sentAt: new Date().toISOString() });
+    const sent = sendQuote(lead.id, { ...est, items });
+    downloadEstimatePdf(sent);
+    setDelivered(true);
   }
 
   return (
@@ -66,15 +67,19 @@ export default function LeadDetail({ id }) {
           <div className="max-h-[620px] space-y-2 overflow-y-auto p-4">
             {lead.transcript.map((m, i) => (
               <div key={i} className={`flex flex-col ${m.role === "customer" ? "items-end" : "items-start"}`}>
-                <div
-                  className={`max-w-[85%] rounded-2xl px-3.5 py-2 text-sm ${
-                    m.role === "customer" ? "rounded-br-md bg-blue-500 text-white" : "rounded-bl-md bg-slate-100 text-slate-900"
-                  }`}
-                >
-                  {m.text}
-                </div>
+                {m.kind === "quote" ? (
+                  <QuoteBubble message={m} compact onOpen={() => downloadEstimatePdf(lead)} />
+                ) : (
+                  <div
+                    className={`max-w-[85%] rounded-2xl px-3.5 py-2 text-sm ${
+                      m.role === "customer" ? "rounded-br-md bg-blue-500 text-white" : "rounded-bl-md bg-slate-100 text-slate-900"
+                    }`}
+                  >
+                    {m.text}
+                  </div>
+                )}
                 <span className="mt-0.5 px-1 text-[10px] text-slate-400">
-                  {m.role === "customer" ? lead.name.split(" ")[0] : `${COMPANY.name} AI`} · {fmtTime(m.at)}
+                  {m.role === "customer" ? lead.name.split(" ")[0] : m.kind === "quote" ? `${COMPANY.owner} (approved)` : `${COMPANY.name} AI`} · {fmtTime(m.at)}
                 </span>
               </div>
             ))}
@@ -201,7 +206,8 @@ export default function LeadDetail({ id }) {
                 {locked ? (
                   <>
                     <span className="text-sm text-green-700">
-                      ✓ Sent {lead.sentAt ? timeAgo(lead.sentAt, now) : ""}
+                      ✓ Texted to customer
+                      {timeToQuote(lead) != null && ` ${formatDuration(timeToQuote(lead))} after the missed call`}
                     </span>
                     <button
                       onClick={() => downloadEstimatePdf(lead)}
@@ -220,6 +226,35 @@ export default function LeadDetail({ id }) {
           )}
         </section>
       </div>
+
+      {delivered && locked && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-slate-900/50 p-4" role="dialog" aria-modal="true" aria-labelledby="sent-title">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+            <div className="flex items-center gap-3">
+              <span className="grid h-10 w-10 place-items-center rounded-full bg-green-100 text-xl text-green-700">✓</span>
+              <div>
+                <h2 id="sent-title" className="text-lg font-bold text-slate-900">Quote sent to {lead.name.split(" ")[0]}</h2>
+                <p className="text-sm text-slate-500">
+                  Texted to {lead.phone}
+                  {timeToQuote(lead) != null && ` · ${formatDuration(timeToQuote(lead))} after the missed call`}
+                </p>
+              </div>
+            </div>
+            <div className="mt-5 rounded-2xl bg-slate-50 p-4">
+              <p className="mb-2 text-center text-[11px] uppercase tracking-wide text-slate-400">What {lead.name.split(" ")[0]} sees</p>
+              <QuoteBubble message={lead.transcript[lead.transcript.length - 1]} onOpen={() => downloadEstimatePdf(lead)} />
+            </div>
+            <div className="mt-5 flex flex-wrap justify-end gap-2">
+              <button onClick={() => setDelivered(false)} className="rounded-lg px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100">
+                Close
+              </button>
+              <Link to="/dashboard" className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800">
+                Back to dashboard
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import { COMPANY, money } from "../lib/company.js";
 import { Link, navigate } from "../lib/router.jsx";
 import { resetDemo, useLeads } from "../lib/store.js";
-import { StatusBadge, cap, timeAgo, useNow } from "../lib/ui.jsx";
+import { StatusBadge, cap, formatDuration, timeAgo, timeToQuote, useNow } from "../lib/ui.jsx";
 
 export default function Dashboard() {
   const leads = useLeads();
@@ -10,6 +10,8 @@ export default function Dashboard() {
   const sent = leads.filter((l) => l.status === "sent");
   const recovered = sent.reduce((s, l) => s + (Number(l.total) || 0), 0);
   const awaiting = leads.filter((l) => l.status !== "sent").length;
+  const speeds = sent.map(timeToQuote).filter((ms) => ms != null && ms >= 0);
+  const avgSpeed = speeds.length ? speeds.reduce((a, b) => a + b, 0) / speeds.length : null;
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10">
@@ -23,8 +25,8 @@ export default function Dashboard() {
         </Link>
       </div>
 
-      <div className="mt-6 grid gap-4 sm:grid-cols-3">
-        <div className="rounded-xl bg-slate-900 p-5 text-white sm:col-span-1">
+      <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="rounded-xl bg-slate-900 p-5 text-white">
           <p className="text-sm text-slate-300">Revenue recovered</p>
           <p className="mt-1 text-3xl font-extrabold tracking-tight" data-testid="revenue">{money(recovered)}</p>
           <p className="mt-1 text-xs text-slate-400">Sum of {sent.length} sent estimate{sent.length === 1 ? "" : "s"}</p>
@@ -36,6 +38,11 @@ export default function Dashboard() {
         <div className="rounded-xl border border-slate-200 bg-white p-5">
           <p className="text-sm text-slate-500">Awaiting your approval</p>
           <p className="mt-1 text-3xl font-bold text-slate-900">{awaiting}</p>
+        </div>
+        <div className="rounded-xl border border-brand-100 bg-brand-50 p-5">
+          <p className="text-sm text-brand-700">Avg. missed call → quote sent</p>
+          <p className="mt-1 text-3xl font-bold text-slate-900" data-testid="avg-speed">{avgSpeed == null ? "—" : formatDuration(avgSpeed)}</p>
+          <p className="mt-1 text-xs text-slate-500">Across {speeds.length} sent quote{speeds.length === 1 ? "" : "s"}</p>
         </div>
       </div>
 

@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from "react";
-import { estimateTotal, priceBookEstimate } from "./company.js";
+import { COMPANY, estimateTotal, money, priceBookEstimate } from "./company.js";
 import { scriptedTurn } from "./scripted.js";
 
-const KEY = "quoteback.leads.v1";
+const KEY = "quoteback.leads.v2"; // v2: seeds include quote timing + delivered quote text
 const listeners = new Set();
 let leads = load();
 
@@ -58,13 +58,18 @@ function seed() {
       ["ai", "Perfect, thanks Dave! Mike will review this and text you an itemized estimate shortly. — Summit Roofing"],
     ],
     status: "sent",
-    sentAt: new Date(now - 22 * H).toISOString(),
   };
   return [sarah, dave].map((l, i) => {
     const t0 = new Date(l.createdAt).getTime();
     const transcript = l.transcript.map(([role, text], j) => ({ role, text, at: new Date(t0 + j * 40_000).toISOString() }));
     const estimate = { ...priceBookEstimate(l), source: "ai", draftedAt: new Date(t0 + 60_000).toISOString() };
-    return { ...l, transcript, estimate, total: estimateTotal(estimate), order: i };
+    const out = { ...l, transcript, estimate, total: estimateTotal(estimate), order: i };
+    if (l.status === "sent") {
+      // Mike approved from his truck 3m 12s after the missed call.
+      out.sentAt = new Date(t0 + 192_000).toISOString();
+      out.transcript = [...transcript, quoteMessage(out, out.sentAt)];
+    }
+    return out;
   });
 }
 
@@ -119,6 +124,29 @@ export function addLead(lead) {
 export function updateLead(id, patch) {
   set(leads.map((l) => (l.id === id ? { ...l, ...(typeof patch === "function" ? patch(l) : patch) } : l)));
 }
+/** The text the customer receives when Mike approves the estimate. */
+export function quoteMessage(lead, at = new Date().toISOString()) {
+  const first = (lead.name || "").trim().split(/\s+/)[0] || "there";
+  const job = lead.jobType ? `roof ${lead.jobType}` : "roofing work";
+  return {
+    role: "ai",
+    kind: "quote",
+    at,
+    total: estimateTotal(lead.estimate),
+    text: `Hi ${first}, it's ${COMPANY.owner} from ${COMPANY.name}. Your estimate for the ${job} is ready: ${money(estimateTotal(lead.estimate))}. The itemized PDF is attached. Reply YES to get on the schedule, or text me with any questions.`,
+  };
+}
+
+/** Approve: freeze the estimate, text the quote to the customer, mark Sent. */
+export function sendQuote(id, estimate) {
+  const sentAt = new Date().toISOString();
+  updateLead(id, (l) => {
+    const next = { ...l, estimate, total: estimateTotal(estimate) };
+    return { estimate, total: next.total, status: "sent", sentAt, transcript: [...l.transcript, quoteMessage(next, sentAt)] };
+  });
+  return leads.find((l) => l.id === id);
+}
+
 export function resetDemo() {
   localStorage.removeItem(KEY);
   set(load());

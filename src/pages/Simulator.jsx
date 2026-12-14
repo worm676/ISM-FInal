@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { COMPANY, GREETING } from "../lib/company.js";
-import { addLead, chatTurn, draftEstimate } from "../lib/store.js";
+import { addLead, chatTurn, draftEstimate, useLead } from "../lib/store.js";
+import { QuoteBubble, formatDuration, timeToQuote } from "../lib/ui.jsx";
+import { downloadEstimatePdf } from "../lib/pdf.js";
 import { Link } from "../lib/router.jsx";
 
 const SUGGESTIONS = [
@@ -20,12 +22,18 @@ export default function Simulator() {
   const [input, setInput] = useState("");
   const [typing, setTyping] = useState(false);
   const [leadId, setLeadId] = useState(null);
+  const lead = useLead(leadId);
+  const quoted = lead?.status === "sent";
+  // Once the lead exists, show its transcript so Mike's approved quote appears here
+  // (live, even when he approves it in another tab or window).
+  const thread = lead ? lead.transcript : messages;
   const endRef = useRef(null);
   const inputRef = useRef(null);
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [messages, typing]);
+    const box = endRef.current?.parentElement;
+    if (box) box.scrollTop = box.scrollHeight;
+  }, [thread.length, typing]);
 
   async function send(text) {
     const t = text.trim();
@@ -104,8 +112,22 @@ export default function Simulator() {
         </div>
         {leadId && (
           <div className="mt-6 rounded-xl border border-green-200 bg-green-50 p-5">
-            <p className="font-semibold text-green-900">Lead created for {collected.name}.</p>
-            <p className="mt-1 text-sm text-green-800">The AI is drafting an itemized estimate for {COMPANY.owner} to approve.</p>
+            {quoted ? (
+              <>
+                <p className="font-semibold text-green-900">Quote delivered to {collected.name}.</p>
+                <p className="mt-1 text-sm text-green-800">
+                  Missed call to sent quote in {formatDuration(timeToQuote(lead))}. Check the phone →
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="font-semibold text-green-900">Lead created for {collected.name}.</p>
+                <p className="mt-1 text-sm text-green-800">
+                  {lead?.estimate ? "Estimate drafted" : `The AI is drafting an itemized estimate`} for {COMPANY.owner} to approve.
+                  Tip: open the lead in a second window and approve it, and the quote lands on this phone.
+                </p>
+              </>
+            )}
             <div className="mt-4 flex flex-wrap gap-2">
               <Link to={`/leads/${leadId}`} className="rounded-lg bg-green-700 px-4 py-2 text-sm font-semibold text-white hover:bg-green-800">
                 Open lead
@@ -135,8 +157,11 @@ export default function Simulator() {
               <div className="mx-auto mb-3 w-fit rounded-full bg-red-50 px-3 py-1 text-[11px] font-medium text-red-600">
                 ✆ Missed call to {COMPANY.name} · {fmtTime(startedAt)}
               </div>
-              {messages.map((m, i) => (
+              {thread.map((m, i) => (
                 <div key={i} className={`flex ${m.role === "customer" ? "justify-end" : "justify-start"}`}>
+                  {m.kind === "quote" ? (
+                    <QuoteBubble message={m} onOpen={() => downloadEstimatePdf(lead)} />
+                  ) : (
                   <div
                     className={`max-w-[80%] whitespace-pre-wrap rounded-2xl px-3.5 py-2 text-[15px] leading-snug ${
                       m.role === "customer" ? "rounded-br-md bg-blue-500 text-white" : "rounded-bl-md bg-slate-200 text-slate-900"
@@ -144,6 +169,7 @@ export default function Simulator() {
                   >
                     {m.text}
                   </div>
+                  )}
                 </div>
               ))}
               {typing && (

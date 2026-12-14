@@ -33,3 +33,38 @@ export function useNow(ms = 30000) {
 }
 
 export const cap = (s = "") => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** "2m 41s", "1h 05m", "45s" */
+export function formatDuration(ms) {
+  const s = Math.max(0, Math.round(ms / 1000));
+  if (s < 60) return `${s}s`;
+  const m = Math.floor(s / 60);
+  if (m < 60) return `${m}m ${String(s % 60).padStart(2, "0")}s`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h}h ${String(m % 60).padStart(2, "0")}m`;
+  return `${Math.floor(h / 24)}d ${h % 24}h`;
+}
+
+export const timeToQuote = (lead) =>
+  lead.sentAt ? new Date(lead.sentAt).getTime() - new Date(lead.createdAt).getTime() : null;
+
+/** Customer-facing text bubble for a delivered quote, with a PDF attachment chip. */
+export function QuoteBubble({ message, onOpen, compact = false }) {
+  return (
+    <div className={`max-w-[85%] overflow-hidden rounded-2xl rounded-bl-md bg-slate-200 text-slate-900 ${compact ? "text-sm" : "text-[15px]"}`}>
+      <button
+        type="button"
+        onClick={onOpen}
+        disabled={!onOpen}
+        className="flex w-full items-center gap-3 border-b border-slate-300 bg-white px-3 py-2.5 text-left enabled:hover:bg-slate-50"
+      >
+        <span className="grid h-9 w-8 shrink-0 place-items-center rounded bg-brand-600 text-[10px] font-bold text-white">PDF</span>
+        <span className="min-w-0">
+          <span className="block truncate font-semibold">Summit Roofing Estimate</span>
+          <span className="block text-xs text-slate-500">{(Number(message.total) || 0).toLocaleString("en-US", { style: "currency", currency: "USD" })} · itemized quote</span>
+        </span>
+      </button>
+      <div className="px-3.5 py-2 leading-snug">{message.text}</div>
+    </div>
+  );
+}
